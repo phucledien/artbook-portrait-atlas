@@ -14,6 +14,8 @@
 <script type="module">
 "use strict";
 const D=await (await fetch('catalogue.json')).json(),$=id=>document.getElementById(id),books=new Map(D.sources.map(s=>[s.id,s])),cast=new Map([...D.characters,...(D.archived_characters||[])].map(c=>[c.id,c])),faces=new Map(),pages={};let person,face,sBook,assignments=[];
+const mergedIds = new Map(Object.entries(D.merged_character_ids || {}));
+function characterId(id){return mergedIds.get(id) || id}
 function el(tag,txt,cls){let n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n}
 function option(node,v,txt){node.add(new Option(txt,v))}
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -35,6 +37,11 @@ function validateDecisions(v){
  for(const field of ['ages','defaults','portraits','sources']){
   const entries=v[field];
   if(!entries || typeof entries!=='object' || Array.isArray(entries))continue;
+  if(field==='ages'||field==='defaults'){
+   for(const [oldId,id] of mergedIds){
+    if(Object.hasOwn(entries,oldId)&&!Object.hasOwn(entries,id))entries[id]=entries[oldId];
+   }
+  }
   const ids=(field==='ages'||field==='defaults')?D.retired_ids.characters:D.retired_ids.portraits;
   for(const id of ids)delete entries[id];
  }
@@ -468,7 +475,7 @@ $('hiddenRawLabel').hidden=!$('showRaw').checked;if(!$('showRaw').checked)return
 for(let [i,off] of rawFaces){let fig=el('button',undefined,'candidate'),im=el('div',undefined,'tile');im.style.backgroundImage='url("review/'+s.id+'-'+String(Math.floor(off/256)).padStart(2,'0')+'.webp")';im.style.backgroundPosition='-'+(off%16*64)+'px -'+(Math.floor(off%256/16)*64)+'px';fig.append(im,el('span','Face '+i+(decisions.sources[rawID(s.id,p,i)]?' · Saved':'')));fig.onclick=()=>rawChoice(s.id,p,i,off);fig.title='recover '+s.id+' '+p+' '+i;list.append(fig)}
 if(unassigned.length)out.append(el('p','Click a face to identify or hide it. For a full-size crop, use the mapping skill’s recover command with book ID '+s.id+', page '+p+' and the face number to extract a full-size review crop.','minor'))}
 const retiredMappings = new Set(D.retired_ids.portraits);
-try{let a=JSON.parse(localStorage.getItem('artbook.portrait.mapping.v1')||'[]');if(Array.isArray(a))assignments=a.filter(x=>x&&(faces.has(x.portrait_id)||retiredMappings.has(x.portrait_id)&&cast.has(x.character_id)))}catch{}
+try{let a=JSON.parse(localStorage.getItem('artbook.portrait.mapping.v1')||'[]');if(Array.isArray(a))assignments=a.filter(x=>x&&(faces.has(x.portrait_id)||retiredMappings.has(x.portrait_id)&&cast.has(characterId(x.character_id)))).map(x=>({...x,character_id:characterId(x.character_id)}))}catch{}
 function persist(){try{localStorage.setItem('artbook.portrait.mapping.v1',JSON.stringify(assignments));return true}catch{return false}}
 function drawMap(){let out=$('maprows');out.replaceChildren();$('mapcount').textContent=assignments.length?'('+assignments.length+')':'';$('exportmap').disabled=!assignments.length;if(!assignments.length)out.append(el('p','No slots assigned yet. Select a character and choose “Assign to a game slot”.','empty'));
 for(const [i,a] of assignments.entries()){
@@ -484,7 +491,7 @@ $('exportmap').onclick=()=>{let blob=new Blob([JSON.stringify({schema:'portrait-
 refresh();
 function openFragment(){
  if(location.hash.startsWith('#outfits-')){
-  const c=cast.get(location.hash.slice(9));
+  const c=cast.get(characterId(location.hash.slice(9)));
   if(c){const f=c.portraits.find(f=>f.pose&&statusOf(f)==='Ready')||defaultOf(c)||readyFaces(c)[0];if(f){$('castGame').value=gameForSource.get(f.source);loadGameBooks();tab('cast');search();openFace(c,f);return}}
  }
  const match=location.hash.match(/^#female-review(?:-(\d+))?$/);
