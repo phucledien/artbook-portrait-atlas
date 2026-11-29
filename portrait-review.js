@@ -127,7 +127,7 @@ try {
   const gameCount=gameNames.filter(g=>titles.has(g)).length;
   const collections=gameNames.filter(g=>!titles.has(g));
   const scope=gameCount+' games'+(collections.length?' and '+collections.join(', '):'');
-  $('summary').textContent=rows.length.toLocaleString()+' candidates across '+characters.length+' characters in '+scope+'. Choose Keep or Remove, then copy or download your decisions. Choices are saved in this browser.';
+  $('summary').textContent=!rows.length ? 'Review complete. All flagged portraits have a decision.' : rows.length.toLocaleString()+' candidates across '+characters.length+' characters in '+scope+'. Choose Keep or Remove, then copy or download your decisions. Choices are saved in this browser.';
   const params=new URLSearchParams(location.search);
   function restoreFilter(id) {
     if ([...$(id).options].some(o=>o.value===params.get(id))) $(id).value=params.get(id);
