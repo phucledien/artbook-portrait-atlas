@@ -202,6 +202,7 @@ $('importDecisions').onchange=async ev=>{const file=ev.target.files[0];if(!file)
 $('numbers').textContent=nf(cast.size)+' entries · '+nf(faces.size)+' portraits · '+D.games.length+' games · '+books.size+' sources';
 const browseGroups = [...D.games, ...(D.collections || [])];
 const gamesById = new Map(browseGroups.map(game => [game.id, game]));
+const relocatedGame = new Map((D.collections || []).flatMap(group => (group.original_games || []).map(id => [id, group.id])));
 const gameForSource = new Map();
 for (const game of browseGroups) {
   option($('castGame'), game.id, game.title);
@@ -501,7 +502,10 @@ function openFragment(){
   if(books.has(key)){ $('sbook').value=key; $('pnum').value=n; $('showRaw').checked=true; tab('sources') }
  }
  else if(location.hash==='#pending-defaults'){$('defaultState').value='pending';tab('cast');search()}
- else if(location.hash.startsWith('#game-')&&gamesById.has(location.hash.slice(6))){$('castGame').value=location.hash.slice(6);loadGameBooks();tab('cast');search()}
+ else if(location.hash.startsWith('#game-')){
+  const requested=location.hash.slice(6),group=relocatedGame.get(requested)||requested;
+  if(gamesById.has(group)){$('castGame').value=group;loadGameBooks();tab('cast');search()}
+ }
  else if(location.hash.startsWith('#book-')&&books.has(location.hash.slice(6))){$('castGame').value=gameForSource.get(location.hash.slice(6));loadGameBooks();$('book').value=location.hash.slice(6);tab('cast');search()}
  else if(location.hash==='#decisions'){updateBatchControls(false);decisionPage=0;tab('decisions')}
 }

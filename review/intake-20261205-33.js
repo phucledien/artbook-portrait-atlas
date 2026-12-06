@@ -1,0 +1,1 @@
+window.showSourcePages("intake-20261205-33",[{"curated":["artbook-20261205-33-000"],"review":[],"member":"Mine/MineCloseUpA.png"},{"curated":["artbook-20261205-33-002"],"review":[],"member":"Mine/MineCloseUpB.png"}]);
