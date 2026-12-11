@@ -82,7 +82,7 @@ function readyFaces(c){return c.portraits.filter(f=>statusOf(f)==='Ready')}
 const mainCastRank=new Map(D.main_cast.map((id,index)=>[id,index]));
 function activeStats(c){let ready=readyFaces(c),types=new Set();for(const f of ready){const e=expressionOf(f),family=D.expression_families[e]??e;if(family)types.add(family)}return {ready,count:types.size,group:mainCastRank.has(c.id)?'Main':'Other'}}
 function defaultOf(c,stats=activeStats(c)){
- if(!stats.count)return;
+ if(!stats.ready.length)return;
  const chosen=stats.ready.find(f=>f.id===decisions.defaults[c.id]&&!f.alternate_only_reason&&!f.hidden_reason);
  if(chosen)return chosen;
  const named=f=>{const label=expressionOf(f);return D.expression_families[label]??label};
@@ -120,7 +120,7 @@ function decisionReference(c){
 }
 function refresh(){
  let active=0,portraits=0,pending=0;const tags=new Set();
- for(const c of cast.values()){const stats=activeStats(c);if(stats.count){active++;portraits+=stats.ready.length;for(const f of stats.ready)tags.add(expressionOf(f))}pending+=Number(ageOf(c)==='Needs decision'&&Boolean(decisionReference(c)));pending+=c.portraits.filter(f=>statusOf(f)==='Review'&&decisionEligible(c,f)).length}
+ for(const c of cast.values()){const stats=activeStats(c);if(stats.ready.length){active++;portraits+=stats.ready.length;for(const f of stats.ready)tags.add(expressionOf(f))}pending+=Number(ageOf(c)==='Needs decision'&&Boolean(decisionReference(c)));pending+=c.portraits.filter(f=>statusOf(f)==='Review'&&decisionEligible(c,f)).length}
  $('numbers').textContent=active+' available characters · '+nf(portraits)+' usable portraits · '+D.games.length+' games · '+books.size+' sources';
  $('decisioncount').textContent='('+pending+')';$('rawSaved').textContent=Object.keys(decisions.sources).length?' · '+Object.keys(decisions.sources).length+' raw face choices saved':'';const selected=$('emotion').value;$('emotion').replaceChildren(new Option('All expressions',''));
  for(const tag of [...tags].sort())option($('emotion'),tag,tag);if(tags.has(selected))$('emotion').value=selected;
@@ -276,7 +276,7 @@ function rankCards(rows,order){
 function search(){const grid=$('grid');grid.replaceChildren();const q=norm($('query').value.trim()),g=$('gender').value,b=$('book').value,e=$('emotion').value,m=+$('size').value,ag=$('age').value,group=$('group').value;const rows=[];
 let displayed=0,awaiting=0;
 for(const c of cast.values()){
- const stats=activeStats(c);if(!stats.count)continue;
+ const stats=activeStats(c);if(!stats.ready.length)continue;
  const primary=defaultOf(c,stats),state=$('defaultState').value;
  if((ag&&ageOf(c)!==ag)||(group&&group!==stats.group)||(g&&g!==c.gender)||!norm([c.name,c.id,...c.aliases].join(' ')).includes(q)||(state==='ready'&&!primary)||(state==='pending'&&primary))continue;
  if ($('castGame').value==='other' && !b && !c.cast_group_override) continue;
@@ -301,7 +301,7 @@ for(const {c,stats,primary,matches,selected} of rows){
  const totalLooks=visibleLookCount(c,stats.ready),matchedLooks=visibleLookCount(c,matches);
  const usable=matchedLooks===totalLooks?String(totalLooks):matchedLooks+' of '+totalLooks;
  const suffix=usable+' close-up'+(totalLooks===1?'':'s')+(selected?' · '+(selected!==primary?'Alternate · ':'')+selected.width+' px':'');
- card.append(panel,castName(el('span',undefined,'name'),c),el('span',(c.optional?'Optional · ':'')+stats.group+' · '+stats.count+(stats.count===1?' expression · ':' expressions · ')+suffix,'meta'));
+ card.append(panel,castName(el('span',undefined,'name'),c),el('span',(c.optional?'Optional · ':'')+stats.group+' · '+(stats.count?stats.count+(stats.count===1?' expression · ':' expressions · '):'')+suffix,'meta'));
  const open=selected||matches[0]||c.portraits.find(f=>f.id===c.review_reference&&statusOf(f)==='Review')||c.portraits.find(f=>statusOf(f)==='Review');
  const outfitCount=visibleLookCount(c,stats.ready.filter(p=>p.pose));if(outfitCount)card.append(el('span',outfitCount+' outfit and pose close-ups','meta wardrobeCount'));if(open)card.onclick=()=>openFace(c,open);else card.disabled=true;
  if(!selected&&c.default_note)card.title=panel.textContent==='Faceless source artwork'?'The source drawings omit the facial features.':c.default_note;
@@ -445,10 +445,10 @@ let reviewToggle=$('reviewVariants');
   if(includeReview)for(const p of extra){if(fs.some(v=>v.id===p.id))continue;const b=el('button',undefined,'thumb');b.dataset.id=p.id;b.title=p.id+' · '+p.width+' px';b.append(pic(p,''),el('span','Review · '+expressionOf(p)));b.onclick=()=>showFace(p);$('variants').append(b)}
  }
  showFace(f);if(!$('detail').open)$('detail').showModal();$('detail').scrollTop=0}
-function showFace(f){face=f;$('large').src=f.file;$('large').style.width='min(100%, '+f.width+'px)';$('mapper').hidden=statusOf(f)!=='Ready'||!activeStats(person).count;$('large').alt=person.name+' — '+expressionOf(f);$('what').textContent=variantTitle(f);$('isdefault').textContent=statusOf(f)!=='Ready'?statusOf(f)+' portrait':defaultOf(person)?.id===f.id?'Default portrait':'Alternate portrait';
+function showFace(f){face=f;$('large').src=f.file;$('large').style.width='min(100%, '+f.width+'px)';$('mapper').hidden=statusOf(f)!=='Ready';$('large').alt=person.name+' — '+expressionOf(f);$('what').textContent=variantTitle(f);$('isdefault').textContent=statusOf(f)!=='Ready'?statusOf(f)+' portrait':defaultOf(person)?.id===f.id?'Default portrait':'Alternate portrait';
 const picked=decisions.defaults[person.id]===f.id;
  const choose=$('chooseDefault');
- choose.hidden=statusOf(f)!=='Ready'||Boolean(f.alternate_only_reason)||!activeStats(person).count;
+ choose.hidden=statusOf(f)!=='Ready'||Boolean(f.alternate_only_reason);
  choose.textContent=picked?'Restore automatic default':'Use as default';
  choose.className=picked?'':'primary';
  if(picked&&!choose.hidden)$('isdefault').textContent='Your default portrait';
@@ -457,7 +457,7 @@ const picked=decisions.defaults[person.id]===f.id;
 $('pid').textContent=f.id;$('saveimg').href=f.file;$('saveimg').download=f.id+'.webp';$('saved').textContent='';for(const j of $('variants').children)j.setAttribute('aria-pressed',String(sameCloseup(j.dataset.id,f)));outfitImage(f);showGroupSelector(f)}
 $('chooseDefault').onclick=()=>{
  const c=person, selected=face;
- if(statusOf(selected)!=='Ready'||selected.alternate_only_reason||!activeStats(c).count)return;
+ if(statusOf(selected)!=='Ready'||selected.alternate_only_reason)return;
  const reset=decisions.defaults[c.id]===selected.id;
  decisions.defaults[c.id]=reset?null:selected.id;
  saveDecisions();
@@ -471,7 +471,7 @@ function source(){sBook=$('sbook').value;if(pages[sBook])return drawPage();$('pa
 $('sbook').onchange=()=>{$('pnum').value='1';source()};$('showHidden').onchange=source;$('showRaw').onchange=source;$('pnum').onchange=source;$('prev').onclick=()=>{$('pnum').value=nextPage(-1);source()};$('next').onclick=()=>{$('pnum').value=nextPage(1);source()};
 function nextPage(direction){const list=books.get(sBook).available_pages,n=+$('pnum').value;return list?(direction>0?list.find(v=>v>n):list.findLast(v=>v<n))??n:n+direction}
 function drawPage(){let s=books.get(sBook),p=Math.min(s.pages,Math.max(1,Math.trunc(+$('pnum').value)||1));if(s.available_pages&&!s.available_pages.includes(p))p=s.available_pages.find(v=>v>=p)??s.available_pages.at(-1);let rec=pages[sBook][p-1],out=$('pagebody');$('pnum').max=s.pages;$('pnum').value=p;$('prev').disabled=p===(s.available_pages?.[0]??1);$('next').disabled=p===(s.available_pages?.at(-1)??s.pages);out.replaceChildren();
-let allowed=rec.curated.filter(id=>faces.has(id)&&statusOf(faces.get(id)[1])==='Ready'&&activeStats(faces.get(id)[0]).count>0);let info=el('p','Page '+p+' of '+s.pages,'count');if(rec.original_url){let link=el('a','Publisher original');link.href=rec.original_url;link.rel='noopener';link.target='_blank';info.append(' · ',link)}out.append(info,el('h3','Usable portraits ('+allowed.length+')','section'));let a=el('div',undefined,'reviewfaces');out.append(a);for(let id of allowed){let pair=faces.get(id);if(!pair)continue;let [c,f]=pair,b=el('button',undefined,'mini');b.append(pic(f,c.name),el('span',c.name));b.onclick=()=>openFace(c,f);a.append(b)}
+let allowed=rec.curated.filter(id=>faces.has(id)&&statusOf(faces.get(id)[1])==='Ready');let info=el('p','Page '+p+' of '+s.pages,'count');if(rec.original_url){let link=el('a','Publisher original');link.href=rec.original_url;link.rel='noopener';link.target='_blank';info.append(' · ',link)}out.append(info,el('h3','Usable portraits ('+allowed.length+')','section'));let a=el('div',undefined,'reviewfaces');out.append(a);for(let id of allowed){let pair=faces.get(id);if(!pair)continue;let [c,f]=pair,b=el('button',undefined,'mini');b.append(pic(f,c.name),el('span',c.name));b.onclick=()=>openFace(c,f);a.append(b)}
 $('hiddenRawLabel').hidden=!$('showRaw').checked;if(!$('showRaw').checked)return;const unassigned=rec.review.filter(([i])=>!rec.assigned?.[i]);const rawFaces=unassigned.filter(([i])=>$('showHidden').checked||decisions.sources[rawID(s.id,p,i)]?.action!=='Hide');out.append(el('h3','Unassigned source faces ('+rawFaces.length+')','section'));let list=el('div',undefined,'reviewfaces');out.append(list);
 for(let [i,off] of rawFaces){let fig=el('button',undefined,'candidate'),im=el('div',undefined,'tile');im.style.backgroundImage='url("review/'+s.id+'-'+String(Math.floor(off/256)).padStart(2,'0')+'.webp")';im.style.backgroundPosition='-'+(off%16*64)+'px -'+(Math.floor(off%256/16)*64)+'px';fig.append(im,el('span','Face '+i+(decisions.sources[rawID(s.id,p,i)]?' · Saved':'')));fig.onclick=()=>rawChoice(s.id,p,i,off);fig.title='recover '+s.id+' '+p+' '+i;list.append(fig)}
 if(unassigned.length)out.append(el('p','Click a face to identify or hide it. For a full-size crop, use the mapping skill’s recover command with book ID '+s.id+', page '+p+' and the face number to extract a full-size review crop.','minor'))}
@@ -487,7 +487,7 @@ for(const [i,a] of assignments.entries()){
  const rm=el('button','Remove');rm.onclick=()=>{assignments.splice(i,1);persist();drawMap()};
  if(f&&!f.hidden_reason)row.append(pic(f,c.name));row.append(desc,rm);out.append(row);
 }}
-$('mapform').onsubmit=ev=>{ev.preventDefault();if(statusOf(face)!=='Ready'||!activeStats(person).count)return;let a={};for(const k of ['game','platform','target','slot']){a[k]=$(k).value.trim();if(!a[k]){$(k).focus();return}}a.character_id=person.id;a.portrait_id=face.id;let i=assignments.findIndex(x=>['game','platform','target','slot'].every(k=>x[k]===a[k]));if(i<0)assignments.push(a);else assignments[i]=a;let stored=persist();drawMap();$('saved').textContent=stored?'Assignment saved.':'Assignment added for this session. Export JSON before closing.'};
+$('mapform').onsubmit=ev=>{ev.preventDefault();if(statusOf(face)!=='Ready')return;let a={};for(const k of ['game','platform','target','slot']){a[k]=$(k).value.trim();if(!a[k]){$(k).focus();return}}a.character_id=person.id;a.portrait_id=face.id;let i=assignments.findIndex(x=>['game','platform','target','slot'].every(k=>x[k]===a[k]));if(i<0)assignments.push(a);else assignments[i]=a;let stored=persist();drawMap();$('saved').textContent=stored?'Assignment saved.':'Assignment added for this session. Export JSON before closing.'};
 $('exportmap').onclick=()=>{let blob=new Blob([JSON.stringify({schema:'portrait-atlas-mapping/1',mappings:assignments},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='portrait-mapping.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)};
 refresh();
 function openFragment(){
